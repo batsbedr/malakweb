@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مجلات العالم | لوحة ملاك المتكاملة</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+
+    <style>
+        :root { --pink: #e91e63; --yellow: #fdd835; --soft-pink: #fce4ec; --dark-bg: #121212; --card-dark: #1e1e1e; }
+        body { background-color: var(--soft-pink); font-family: 'Segoe UI', sans-serif; margin: 0; padding: 20px; transition: 0.3s; overflow-x: hidden; position: relative; }
+        body.dark-mode { background-color: var(--dark-bg); color: white; }
+
+        .heart { position: fixed; background-color: var(--pink); width: 12px; height: 12px; transform: rotate(-45deg); animation: float 10s infinite linear; opacity: 0.2; z-index: -1; }
+        .heart::before, .heart::after { content: ''; position: absolute; width: 12px; height: 12px; border-radius: 50%; background-color: var(--pink); }
+        .heart::before { top: -6px; left: 0; } .heart::after { left: 6px; top: 0; }
+        @keyframes float { 0% { transform: translateY(110vh) rotate(-45deg); } 100% { transform: translateY(-10vh) rotate(-45deg); } }
+
+        .header { text-align: center; background: white; padding: 20px; border-radius: 35px; box-shadow: 0 10px 30px rgba(233, 30, 99, 0.1); max-width: 800px; margin: 0 auto 30px; border: 4px solid var(--yellow); }
+        body.dark-mode .header { background: #252525; border-color: var(--pink); }
+        .logo { width: 100px; height: 100px; border-radius: 50%; border: 3px solid var(--pink); }
+
+        .toolbar { display: flex; justify-content: center; gap: 10px; max-width: 1100px; margin: 0 auto 30px; flex-wrap: wrap; }
+        .search-box { padding: 12px 20px; border-radius: 50px; border: 2px solid var(--pink); outline: none; width: 250px; }
+        
+        #adminTools { display: none; gap: 10px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 25px; max-width: 1200px; margin: auto; }
+        
+        .card { background: white; border-radius: 30px; padding: 20px; position: relative; transition: 0.4s; border: 1px solid rgba(233, 30, 99, 0.1); text-align: center; overflow: hidden; }
+        body.dark-mode .card { background: var(--card-dark); border-color: #333; }
+        .card:hover { transform: translateY(-10px); }
+
+        /* تنسيق الصورة */
+        .mag-img { width: 100%; height: 200px; object-fit: cover; border-radius: 20px; margin-bottom: 15px; background: #fdf2f5; display: block; }
+        .upload-btn { background: #f0f0f0; border: 2px dashed #ccc; padding: 10px; border-radius: 15px; cursor: pointer; margin-bottom: 10px; display: block; font-size: 0.8rem; }
+
+        .tag { position: absolute; top: 10px; right: 10px; padding: 5px 12px; border-radius: 20px; font-size: 0.7rem; font-weight: bold; color: white; background: var(--pink); z-index: 5; }
+        .stars { margin: 10px 0; color: #ddd; font-size: 1.3rem; }
+        .stars span.active { color: var(--yellow); }
+        .mag-title { font-weight: bold; font-size: 1.3rem; color: var(--pink); margin: 5px 0; }
+        .mag-price { font-weight: bold; color: #333; background: var(--yellow); padding: 5px 15px; border-radius: 10px; display: inline-block; margin: 10px 0; }
+        
+        input, textarea { width: 90%; border: none; border-bottom: 2px solid #eee; background: transparent; padding: 8px; margin-bottom: 10px; outline: none; font-family: inherit; color: inherit; }
+        .btn-wa { background: #25D366; color: white; border: none; width: 100%; padding: 12px; border-radius: 15px; cursor: pointer; font-weight: bold; }
+        .login-btn { position: fixed; top: 20px; left: 20px; background: white; border: none; padding: 10px; border-radius: 50%; cursor: pointer; z-index: 2000; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+
+    <button class="login-btn" onclick="login()" id="lockBtn">🔒</button>
+
+    <div class="header">
+        <img src="https://i.ibb.co/v4mS1Gf/logo.jpg" alt="Logo" class="logo">
+        <h1 style="color: var(--pink); margin: 5px 0;">مجلات العالم</h1>
+        <p id="subTitle" style="color: #888; font-size: 0.9rem;">تصفحي أحدث المجلات المختارة ✨</p>
+    </div>
+
+    <div class="toolbar">
+        <input type="text" id="search" class="search-box" placeholder="🔍 بحث عن مجلة..." onkeyup="doSearch()">
+        <div id="adminTools">
+            <button onclick="addNewMag()" style="background:var(--yellow); padding:10px 20px; border-radius:50px; border:none; cursor:pointer; font-weight:bold;">➕ إضافة</button>
+            <button onclick="saveToCloud()" style="background:var(--pink); color:white; padding:10px 20px; border-radius:50px; border:none; cursor:pointer; font-weight:bold;">💾 حفظ للكل</button>
+        </div>
+        <button onclick="document.body.classList.toggle('dark-mode')" style="border:none; background:none; cursor:pointer; font-size:1.5rem;">🌙</button>
+    </div>
+
+    <div class="grid" id="magGrid"></div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyA4NpC13lXh4K7cwrVZpPer8JRF58B9Li4",
+            authDomain: "malak-web.firebaseapp.com",
+            databaseURL: "https://malak-web-default-rtdb.firebaseio.com",
+            projectId: "malak-web",
+            storageBucket: "malak-web.firebasestorage.app",
+            messagingSenderId: "955097458382",
+            appId: "1:955097458382:web:eb3d0ca073eec48e17529f"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let isAdmin = false;
+        let currentTotal = 0;
+
+        // القلوب
+        for(let i=0; i<10; i++) {
+            let h = document.createElement('div'); h.className='heart';
+            h.style.left=Math.random()*100+'%'; h.style.animationDelay=Math.random()*10+'s';
+            document.body.appendChild(h);
+        }
+
+        function login() {
+            if(isAdmin) { location.reload(); return; }
+            let user = prompt("اسم المستخدم:");
+            let pass = prompt("كلمة المرور:");
+            if(user === "malak" && pass === "malak") {
+                isAdmin = true;
+                document.getElementById('adminTools').style.display = 'flex';
+                document.getElementById('lockBtn').innerText = '🔓';
+                renderAll();
+                showToast("أهلاً ملاك، يمكنكِ التعديل ورفع الصور الآن!", "#e91e63");
+            }
+        }
+
+        function createCard(id, name="", desc="", price="30 ل.س", rate=0, img="") {
+            const card = document.createElement('div');
+            card.className = 'card'; card.id = `card-${id}`;
+            const displayImg = img || 'https://via.placeholder.com/300x200?text=World+Mags';
+
+            let content = `<span class="tag">#${id}</span>`;
+            
+            // جزء الصورة
+            if(isAdmin) {
+                content += `
+                    <img src="${displayImg}" id="img-preview-${id}" class="mag-img">
+                    <label class="upload-btn">
+                        📷 تغيير الصورة
+                        <input type="file" style="display:none" accept="image/*" onchange="previewFile(${id}, this)">
+                    </label>
+                    <div class="stars" id="stars-${id}">${[1,2,3,4,5].map(n => `<span onclick="setRate(${id},${n})" class="${n<=rate?'active':''}">★</span>`).join('')}</div>
+                    <input type="text" id="name-${id}" value="${name}" placeholder="اسم المجلة">
+                    <textarea id="desc-${id}" placeholder="الوصف">${desc}</textarea>
+                    <input type="text" id="price-${id}" value="${price}" placeholder="السعر">
+                `;
+            } else {
+                content += `
+                    <img src="${displayImg}" class="mag-img">
+                    <div class="stars">${[1,2,3,4,5].map(n => `<span class="${n<=rate?'active':''}">★</span>`).join('')}</div>
+                    <div class="mag-title">${name || 'مجلة مميزة'}</div>
+                    <div class="mag-desc">${desc || 'وصف المجلة سيظهر هنا'}</div>
+                    <div class="mag-price">${price}</div>
+                `;
+            }
+
+            content += `<button class="btn-wa" onclick="sendWA('${name}')">طلب واتساب ✅</button>`;
+            card.innerHTML = content;
+            document.getElementById('magGrid').appendChild(card);
+            currentTotal = Math.max(currentTotal, parseInt(id));
+        }
+
+        // معاينة الصورة المختارة فوراً
+        function previewFile(id, input) {
+            const file = input.files[0];
+            const reader = new FileReader();
+            reader.onloadend = function() {
+                document.getElementById(`img-preview-${id}`).src = reader.result;
+            }
+            if (file) reader.readAsDataURL(file);
+        }
+
+        function setRate(id, n) {
+            document.querySelectorAll(`#stars-${id} span`).forEach((s, i) => s.classList.toggle('active', i < n));
+        }
+
+        function saveToCloud() {
+            let data = {};
+            document.querySelectorAll('.card').forEach(c => {
+                let id = c.id.split('-')[1];
+                data[id] = {
+                    name: document.getElementById(`name-${id}`).value,
+                    desc: document.getElementById(`desc-${id}`).value,
+                    price: document.getElementById(`price-${id}`).value,
+                    rate: document.querySelectorAll(`#stars-${id} .active`).length,
+                    img: document.getElementById(`img-preview-${id}`).src // حفظ الصورة كـ Base64
+                };
+            });
+            db.ref('mags').set(data).then(() => showToast("تم حفظ الصور والبيانات للكل! ✨", "#25D366"));
+        }
+
+        function renderAll() {
+            db.ref('mags').once('value', (snap) => {
+                const val = snap.val();
+                document.getElementById('magGrid').innerHTML = "";
+                if(val) {
+                    Object.keys(val).forEach(id => createCard(id, val[id].name, val[id].desc, val[id].price, val[id].rate, val[id].img));
+                }
+            });
+        }
+
+        db.ref('mags').on('value', (snap) => { if(!isAdmin) renderAll(); });
+
+        function addNewMag() { createCard(currentTotal + 1); }
+        function sendWA(n) { window.open(`https://wa.me/966564273700?text=أريد طلب: ${n}`, '_blank'); }
+        function showToast(m, c) { Toastify({ text: m, duration: 3000, style: { background: c } }).showToast(); }
+        function doSearch() {
+            let q = document.getElementById('search').value.toLowerCase();
+            document.querySelectorAll('.card').forEach(c => c.style.display = c.innerText.toLowerCase().includes(q) ? "block" : "none");
+        }
+    </script>
+</body>
+</html>
